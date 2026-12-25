@@ -1,37 +1,40 @@
-# Marble 6.6 Porting（Honor R6 分支）
+# Marble 6.6 Honor R6
 
 > **⚠️ 未经实机测试 · 不建议直接使用**
 >
-> 本分支（`honor-r6`）为实验性适配，**尚未经过真机开机、功能与功耗测试**，不建议直接用于主力机或直接刷入。如需研究或联调，请配合 [`shuoYun114/Marble-honor`](https://github.com/shuoYun114/Marble-honor) 仓库一起使用。详情见 [Honor R6 补丁说明](patches/honor-r6/README.md) 与 [验证记录](docs/HONOR-R6.zh.md)。
+> 本分支（`honor-r6`）为实验性适配源码归档，目前**仅完成离线编译、签名核验、单元测试与分区回读，未经任何真机开机、功能或功耗测试**，不建议直接用于主力机或单独刷入。
+>
+> 需配合 [`shuoYun114/Marble-honor`](https://github.com/shuoYun114/Marble-honor) 仓库使用。本项目暂不再继续迭代，代码与补丁按当前状态开源归档。
 
-Redmi Note 12 Turbo / POCO F5（`marble`，SM7475）的 Linux **6.6.165-4k-marble-r1** 内核适配仓库。
+Redmi Note 12 Turbo（`marble`，SM7475）MagicOS 11 适配用的 **Linux 6.6.165-4k-marble-r1** 内核补丁层。
 
-[双版本构建](https://github.com/AMD178B/Marble-6.6-Porting/actions/workflows/build-marble-66.yml) · [构建与产物核对](docs/BUILD.zh.md) · [修复记录](docs/FIX-HISTORY.zh.md) · [许可与鸣谢](NOTICE.md)
+## 仓库内容
 
-`main` 汇总经过双版本构建检查的源码。USB 短时重枚举和长时间混合负载下的内存变化仍在观察，MiWiLL 双 Wi-Fi 冗余待实测。
+| 路径 | 说明 |
+| --- | --- |
+| [`patches/honor-r6/kernel/`](patches/honor-r6/kernel/) | R2/R3/R6 内核补丁，含荣耀只读 `/proc/bootdevice` 存储节点（`ufs-honor-r6.patch`）及稳定性/效率修复 |
+| [`patches/honor-r6/drivers/`](patches/honor-r6/drivers/) | 驱动补丁：显示 ALS 事件、Goodix SPI resume 等待、CNSS2 恢复、AW882xx 校准日志去重、KGSL A725/SCM、SDE CWB 安全保护 |
+| [`verification/honor-r6/test_nodes_r6.py`](verification/honor-r6/test_nodes_r6.py) | 荣耀 UFS 只读节点的离线单元测试 |
+| [`ci/port_r6.py`](ci/port_r6.py) · [`ci/build_r6.sh`](ci/build_r6.sh) | R6 补丁应用与离线构建脚本 |
+| [`docs/HONOR-R6.zh.md`](docs/HONOR-R6.zh.md) | R6 完整变更、校验结果与已知缺口记录 |
 
-## 选择版本
+本仓库仅包含源码补丁、脚本与文档，**不包含私钥与编译二进制产物**。
 
-| 版本 | 用途 | 构建产物名前缀 |
-| --- | --- | --- |
-| Rootless | 不集成 KernelSU，供 ROM 集成 | `marble66-165-rootless-` |
-| Nova | 集成 SukiSU Nova，独立构建 | `marble66-165-nova-` |
+## 变更记录（Changelog）
 
-两版使用同一套设备补丁，各自生成模块签名密钥。**请从同一次运行的同一个产物中取出 `Image`、`early.tar.zst` 和 `modules.tar.zst`。** 版本号相同不保证兼容。另提供[跨构建 KMI 静态检查](docs/KMI.zh.md)，按符号和接口判定，不绑定固定签名。Actions 提供 ROM 集成所需的文件，下载的 ZIP 不能直接卡刷。
+### R6（当前归档版本）
 
-## 当前适配
+- **荣耀节点**：新增只读 `/proc/bootdevice/{size,life_time_est_typ_a,life_time_est_typ_b,pre_eol_info}`，接入真实 UFS 读数，并补齐归属校验、空指针/重复注册保护与部分创建失败回滚。
+- **稳定性与驱动修复**：合入 UFS、haptics、ramdump、EROFS、F2FS、MM、CPU 内存屏障、thermal log、AW882xx、KGSL A725/SCM、SDE CWB 安全保护、ALS 事件、Goodix resume 等待及 CNSS2 恢复 hunk（不含私有 sysfs/重置 API）。
+- **离线验证**：441 个模块签名核验、KMI 静态检查、节点单元测试与分区回读通过；SELinux 新增冲突为 0。
 
-- **显示与触控**　30 Hz 常显调光、自动亮度、双击唤醒、WB2 与 vblank 修正。配套 DTBO 保留 `36_02_0a` 面板尺寸修正和 9100 mV 马达配置。
-- **调度与内存**　Clang ThinLTO、WALT core_ctl、基于每核快照的 MI_DCVS_ARBI、MGLRU 和以 LZ4 为主算法的 ZRAM。回写与二次重压缩由 ROM 初始化。
-- **充电与指纹**　关闭本机不支持的无线充电路径，恢复 `xiaomi-fingerprint` 的 `fingerdown` 事件接口。
-- **冻结与网络**　Millet 使用 Netlink 31，保留 30 给 CESIUM。内建 Minet 和 MiWiLL，提供原版 `minetd` 需要的两组 Generic Netlink 接口。ROM 端配对要求和验证范围见[集成说明](docs/BUILD.zh.md#rom-配套)。
+### 已知缺口
 
-## 从哪里开始
+- 未经过真机开机、流畅度、外设与功耗实测。
+- 荣耀私有接口（如 FAS / RTG / VIP / HME / HyperHold 等）未完整移植；`/proc/bootdevice/wb_enable` 因平台限制保持未暴露。
 
-- **生成内核**　进入 Actions，选择 **Marble 6.6 165 ThinLTO**，在 `main` 上手动运行。一次生成两版。
-- **查看源码**　[源码锁定](config/upstream-lock.json)和 [Nova 锁定](config/nova-lock.json)记录上游版本。[源码准备脚本](ci/marble-sources.sh)按顺序应用 [补丁](patches/)，并放入 [驱动](drivers/)、[公共头文件](include/)和[网络实现](net/)。
-- **集成 ROM**　先看[模块布局](config/module-layout-reference.json)、[用户态兼容层](docs/USERSPACE-COMPAT.zh.md)和[需自行提供的厂商文件](docs/VENDOR-INPUTS.zh.md)。Recovery 与 ROM 由各自项目维护。
+## 开源与致谢
 
-## 历史资料
-
-复查 r31 Group E 请从 [6.6.144 快照](https://github.com/AMD178B/Marble-6.6-Porting/tree/a2ba55566123c334ef423b2eafcc8ab38b9bbe7c) 开始，配合[离线复现记录](docs/REPRODUCE.zh.md)和[实机对照](verification/)阅读。[早期试验补丁](history/patches/)仅供追溯。
+- 上游基线：[`AMD178B/Marble-6.6-Porting`](https://github.com/AMD178B/Marble-6.6-Porting)（`main` 分支 `6f8cff6` 保持原样未动）
+- 配套系统仓库：[`shuoYun114/Marble-honor`](https://github.com/shuoYun114/Marble-honor)
+- 许可信息见 [`LICENSES/`](LICENSES/) 与 [`NOTICE.md`](NOTICE.md)
