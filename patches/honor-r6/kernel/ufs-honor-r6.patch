@@ -1,0 +1,156 @@
+--- a/drivers/ufs/core/ufs-sysfs.c
++++ b/drivers/ufs/core/ufs-sysfs.c
+@@ -2,6 +2,8 @@
+ // Copyright (C) 2018 Western Digital Corporation
+ 
+ #include <linux/err.h>
++#include <linux/proc_fs.h>
++#include <linux/seq_file.h>
+ #include <linux/string.h>
+ #include <linux/bitfield.h>
+ #include <asm/unaligned.h>
+@@ -640,19 +642,12 @@
+ 	.attrs = ufs_sysfs_monitor_attrs,
+ };
+ 
+-static ssize_t ufs_sysfs_read_desc_param(struct ufs_hba *hba,
+-				  enum desc_idn desc_id,
+-				  u8 desc_index,
+-				  u8 param_offset,
+-				  u8 *sysfs_buf,
+-				  u8 param_size)
++static int ufs_read_user_param(struct ufs_hba *hba, enum desc_idn desc_id,
++			       u8 desc_index, u8 param_offset, u8 *desc_buf,
++			       u8 param_size)
+ {
+-	u8 desc_buf[8] = {0};
+ 	int ret;
+ 
+-	if (param_size > 8)
+-		return -EINVAL;
+-
+ 	down(&hba->host_sem);
+ 	if (!ufshcd_is_user_access_allowed(hba)) {
+ 		ret = -EBUSY;
+@@ -670,6 +665,30 @@
+ 		goto out;
+ 	}
+ 
++
++out:
++	up(&hba->host_sem);
++	return ret;
++}
++
++static ssize_t ufs_sysfs_read_desc_param(struct ufs_hba *hba,
++				  enum desc_idn desc_id,
++				  u8 desc_index,
++				  u8 param_offset,
++				  u8 *sysfs_buf,
++				  u8 param_size)
++{
++	u8 desc_buf[8] = {0};
++	int ret;
++
++	if (param_size > 8)
++		return -EINVAL;
++
++	ret = ufs_read_user_param(hba, desc_id, desc_index, param_offset,
++				  desc_buf, param_size);
++	if (ret)
++		return ret;
++
+ 	switch (param_size) {
+ 	case 1:
+ 		ret = sysfs_emit(sysfs_buf, "0x%02X\n", *desc_buf);
+@@ -687,12 +706,45 @@
+ 			get_unaligned_be64(desc_buf));
+ 		break;
+ 	}
+-
+-out:
+-	up(&hba->host_sem);
+ 	return ret;
+ }
+ 
++/* Marble has one UFS host. Honor reads 512-byte sectors and 0x-prefixed health bytes. */
++static struct proc_dir_entry *honor_bootdevice;
++static struct device *honor_ufs_dev;
++static const struct {
++	const char *name;
++	u8 offset;
++} honor_ufs_fields[] = {
++	{ "size", GEOMETRY_DESC_PARAM_DEV_CAP },
++	{ "life_time_est_typ_a", HEALTH_DESC_PARAM_LIFE_TIME_EST_A },
++	{ "life_time_est_typ_b", HEALTH_DESC_PARAM_LIFE_TIME_EST_B },
++	{ "pre_eol_info", HEALTH_DESC_PARAM_EOL_INFO },
++};
++
++static int honor_ufs_show(struct seq_file *m, void *unused)
++{
++	const char *name = m->file->f_path.dentry->d_name.name;
++	u8 buf[8];
++	int i, ret;
++
++	for (i = 0; i < ARRAY_SIZE(honor_ufs_fields); i++) {
++		if (strcmp(name, honor_ufs_fields[i].name))
++			continue;
++		ret = ufs_read_user_param(m->private,
++				i ? QUERY_DESC_IDN_HEALTH : QUERY_DESC_IDN_GEOMETRY,
++				0, honor_ufs_fields[i].offset, buf, i ? 1 : 8);
++		if (ret)
++			return ret;
++		if (i)
++			seq_printf(m, "0x%02X\n", buf[0]);
++		else
++			seq_printf(m, "%llu\n", get_unaligned_be64(buf));
++		return 0;
++	}
++	return -ENOENT;
++}
++
+ #define UFS_DESC_PARAM(_name, _puname, _duname, _size)			\
+ static ssize_t _name##_show(struct device *dev,				\
+ 	struct device_attribute *attr, char *buf)			\
+@@ -1457,16 +1509,40 @@
+ 
+ void ufs_sysfs_add_nodes(struct device *dev)
+ {
+-	int ret;
++	struct proc_dir_entry *entry;
++	struct ufs_hba *hba = dev_get_drvdata(dev);
++	int ret, i;
+ 
+ 	ret = sysfs_create_groups(&dev->kobj, ufs_sysfs_groups);
+ 	if (ret)
+ 		dev_err(dev,
+ 			"%s: sysfs groups creation failed (err = %d)\n",
+ 			__func__, ret);
++
++	if (honor_bootdevice || !hba)
++		return;
++	honor_bootdevice = proc_mkdir("bootdevice", NULL);
++	if (!honor_bootdevice)
++		return;
++	for (i = 0; i < ARRAY_SIZE(honor_ufs_fields); i++) {
++		entry = proc_create_single_data(honor_ufs_fields[i].name, 0440,
++				honor_bootdevice, honor_ufs_show, hba);
++		if (!entry) {
++			proc_remove(honor_bootdevice);
++			honor_bootdevice = NULL;
++			return;
++		}
++		proc_set_user(entry, GLOBAL_ROOT_UID, KGIDT_INIT(1000));
++	}
++	honor_ufs_dev = dev;
+ }
+ 
+ void ufs_sysfs_remove_nodes(struct device *dev)
+ {
++	if (honor_ufs_dev == dev) {
++		proc_remove(honor_bootdevice);
++		honor_bootdevice = NULL;
++		honor_ufs_dev = NULL;
++	}
+ 	sysfs_remove_groups(&dev->kobj, ufs_sysfs_groups);
+ }
