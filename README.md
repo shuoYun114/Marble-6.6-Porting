@@ -1,4 +1,8 @@
-# Marble 6.6 Porting
+# Marble 6.6 Porting（Honor R6 分支）
+
+> **⚠️ 未经实机测试 · 不建议直接使用**
+>
+> 本分支（`honor-r6`）为实验性适配，**尚未经过真机开机、功能与功耗测试**，不建议直接用于主力机或直接刷入。如需研究或联调，请配合 [`shuoYun114/Marble-honor`](https://github.com/shuoYun114/Marble-honor) 仓库一起使用。详情见 [Honor R6 补丁说明](patches/honor-r6/README.md) 与 [验证记录](docs/HONOR-R6.zh.md)。
 
 Redmi Note 12 Turbo / POCO F5（`marble`，SM7475）的 Linux **6.6.165-4k-marble-r1** 内核适配仓库。
 

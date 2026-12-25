@@ -1,5 +1,9 @@
 # Marble 6.6 Honor R6 补丁层
 
+> **⚠️ 未经实机测试 · 不建议直接使用**
+>
+> 本补丁层目前仅完成离线编译、签名核验、单元测试与分区回读，**未经任何真机实测**，不建议直接用于日常使用或单独刷入。本分支需配合 [`shuoYun114/Marble-honor`](https://github.com/shuoYun114/Marble-honor) 仓库一起使用。
+
 基于上游 [`AMD178B/Marble-6.6-Porting`](https://github.com/AMD178B/Marble-6.6-Porting) 的 `main` 分支（提交 `6f8cff6`）整理，仅包含源码补丁、验证脚本与文档，不含私钥与编译二进制产物。
 
 ## 内容
