@@ -36,5 +36,6 @@ Redmi Note 12 Turbo（`marble`，SM7475）MagicOS 11 适配用的 **Linux 6.6.16
 ## 开源与致谢
 
 - 上游基线：[`AMD178B/Marble-6.6-Porting`](https://github.com/AMD178B/Marble-6.6-Porting)（`main` 分支 `6f8cff6` 保持原样未动）
+- 补丁参考：[`LazyBonesLZY`](https://github.com/LazyBonesLZY)（R2/R3/R6 部分内核与驱动稳定性补丁）
 - 配套系统仓库：[`shuoYun114/Marble-honor`](https://github.com/shuoYun114/Marble-honor)
 - 许可信息见 [`LICENSES/`](LICENSES/) 与 [`NOTICE.md`](NOTICE.md)
